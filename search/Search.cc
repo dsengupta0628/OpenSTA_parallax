@@ -2673,6 +2673,7 @@ Search::setVertexArrivals(Vertex *vertex,
   if (tag_bldr->empty())
     deletePathsIncr(vertex);
   else {
+    requiredFaninInvalid(vertex);
     TagGroup *prev_tag_group = tagGroup(vertex);
     Path *prev_paths = vertex->paths();
     TagGroup *tag_group = findTagGroup(tag_bldr);
@@ -2695,6 +2696,33 @@ Search::setVertexArrivals(Vertex *vertex,
     if (tag_group->hasFilterTag()) {
       LockGuard lock(filtered_arrivals_lock_);
       filtered_arrivals_.insert(vertex);
+    }
+  }
+}
+
+// The new paths copied from the tag builder have unconstrained requireds.
+// If the vertex also has unconstrained requireds after the update,
+// RequiredVisitor::visit sees no change and does not enqueue the fanin,
+// which keeps requireds based on the previous paths. Invalidate the fanin
+// when any previous required is constrained.
+void
+Search::requiredFaninInvalid(Vertex *vertex)
+{
+  if (requireds_exist_) {
+    bool has_required = false;
+    VertexPathIterator path_iter(vertex, this);
+    while (!has_required && path_iter.hasNext()) {
+      Path *path = path_iter.next();
+      const MinMax *min_max = path->minMax(this);
+      has_required = !delayEqual(path->required(),
+                                 delayInitValue(min_max->opposite()), this);
+    }
+    if (has_required) {
+      VertexInEdgeIterator edge_iter(vertex, graph_);
+      while (edge_iter.hasNext()) {
+        Edge *edge = edge_iter.next();
+        requiredInvalid(edge->from(graph_));
+      }
     }
   }
 }

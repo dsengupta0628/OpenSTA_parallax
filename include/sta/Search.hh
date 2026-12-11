@@ -529,6 +529,9 @@ protected:
                              const MinMax *min_max) const;
   void seedRequireds();
   void seedInvalidRequireds();
+  // Invalidate the fanin requireds of a vertex whose path requireds are
+  // about to be reset by setVertexArrivals.
+  void requiredFaninInvalid(Vertex *vertex);
   void findFilteredArrivals(bool thru_latches);
   void findArrivalsSeed();
   void seedFilterStarts();
